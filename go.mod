@@ -1,4 +1,4 @@
-module github.com/before80/kotlin_docs
+module github.com/before80/rust_docs
 
 go 1.22.3
 
