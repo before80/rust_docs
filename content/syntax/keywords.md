@@ -1,13 +1,12 @@
 +++
-title = "keywords"
-linkTitle = "keywords"
-date = 2026-01-21T15:56:11+08:00
+title = "关键字和标识符"
+date = 2026-01-21T16:49:57+08:00
+weight = 30
 type = "docs"
 description = ""
 isCJKLanguage = true
 draft = false
-[menu.main]
-	weight = 20
+
 +++
 
 # Rust 关键字和特定标识符
@@ -5746,7 +5745,7 @@ fn main() {
 
 ### 附录B：关键字学习路线图
 
-```
+```txt
 基础入门
     │
     ├── 变量与数据：let, mut, const, static
