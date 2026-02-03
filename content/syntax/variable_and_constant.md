@@ -92,10 +92,10 @@ fn main() {
 | `i64` / `u64`     | 8            | 64位整数                   |
 | `i128` / `u128`   | 16           | 128位整数                  |
 | `isize` / `usize` | 4 或 8       | 指针大小（32位或64位系统） |
-| `f32`             | 4            | 32位浮点数                 |
+| `f32`             | 46.1.3       | 32位浮点数                 |
 | `f64`             | 8            | 64位浮点数                 |
 | `bool`            | 1            | 布尔值                     |
-| `char`            | 4            | Unicode字符                |
+| `char`            | 4            | Unicode标量值（32位）      |
 
 ```rust
 fn main() {
@@ -118,14 +118,14 @@ fn main() {
 
 #### 1.1.4 Rust变量与其他语言变量的区别
 
-| 特性         | Rust       | C/C++        | Java       | Python     |
-| ------------ | ---------- | ------------ | ---------- | ---------- |
-| 默认可变性   | 不可变     | 可变         | 可变       | 可变       |
-| 类型系统     | 静态强类型 | 静态弱类型   | 静态强类型 | 动态强类型 |
-| 空值         | Option<T>  | NULL/nullptr | null       | None       |
-| 内存管理     | 所有权系统 | 手动/RAII    | 垃圾回收   | 垃圾回收   |
-| 变量遮蔽     | 支持       | 支持         | 不支持     | 支持       |
-| 未初始化变量 | 编译错误   | 未定义行为   | 编译错误   | 运行时错误 |
+| 特性         | Rust       | C/C++                                           | Java       | Python     |
+| ------------ | ---------- | ----------------------------------------------- | ---------- | ---------- |
+| 默认可变性   | 不可变     | 可变                                            | 可变       | 可变       |
+| 类型系统     | 静态强类型 | **C 和 C++ 都是静态类型语言**（编译时确定类型） | 静态强类型 | 动态强类型 |
+| 空值         | Option<T>  | NULL/nullptr                                    | null       | None       |
+| 内存管理     | 所有权系统 | 手动/RAII                                       | 垃圾回收   | 垃圾回收   |
+| 变量遮蔽     | 支持       | 支持                                            | 不支持     | 支持       |
+| 未初始化变量 | 编译错误   | 未定义行为                                      | 编译错误   | 运行时错误 |
 
 ```rust
 fn main() {
@@ -2111,15 +2111,21 @@ fn main() {
 }
 ```
 
-#### 6.1.3 必须使用常量表达式初始化
+#### 6.1.3 初始化要求
+
+​	静态变量必须在编译时可求值，但可以使用函数调用等复杂表达式：
 
 ```rust
 static ARRAY: [i32; 5] = [1, 2, 3, 4, 5];
 static COMPUTED: i32 = 10 * 20;
 
+// 可以使用函数调用，但函数必须是 const fn 或编译器能在编译时求值
+static LEN: usize = "hello".len();  // ✅ len() 是 const fn
+
 fn main() {
     println!("ARRAY = {:?}", ARRAY);  // ARRAY = [1, 2, 3, 4, 5]
     println!("COMPUTED = {}", COMPUTED);  // COMPUTED = 200
+    println!("LEN = {}", LEN);  // LEN = 5
 }
 ```
 
@@ -2200,6 +2206,7 @@ fn main() {
 #### 6.3.1 声明可变静态变量
 
 ```rust
+// ⚠️ 警告：static mut 非常危险，应尽量避免使用
 static mut COUNTER: i32 = 0;
 
 fn main() {
@@ -2244,17 +2251,27 @@ fn main() {
 └───────────────────────────────────────────┘
 ```
 
-#### 6.3.4 为何需要 `unsafe`
+#### 6.3.4 为何需要 `unsafe` 以及更好的替代方案
 
 ```rust
 // static mut 是不安全的，因为：
 // 1. 多线程同时访问可能导致数据竞争
 // 2. 编译器无法静态检查线程安全性
 // 3. 程序员必须自己保证安全
+// 建议使用原子类型或同步原语代替 static mut
+
+// 使用原子类型替代 static mut
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn main() {
-    println!("建议使用原子类型或同步原语代替 static mut");
+    // 线程安全的操作，不需要 unsafe
+    COUNTER.fetch_add(1, Ordering::SeqCst);
+    COUNTER.fetch_add(1, Ordering::SeqCst);
+    println!("计数: {}", COUNTER.load(Ordering::SeqCst));  // 计数: 2
 }
+
 ```
 
 ### 6.4 `const` vs `static` 对比
@@ -2264,7 +2281,7 @@ fn main() {
 | 特性     | const              | static     |
 | -------- | ------------------ | ---------- |
 | 内存分配 | 内联（无固定地址） | 固定地址   |
-| 生命周期 | 无                 | 'static    |
+| 生命周期 | 无                 | `'static`  |
 | 可变性   | 不可变             | 可以是 mut |
 | 用途     | 编译时常量         | 全局数据   |
 
@@ -3382,23 +3399,33 @@ fn main() {
 
 #### 10.1.4 内存顺序（Ordering）
 
+​	内存顺序定义了原子操作的内存可见性顺序，有多个级别：
+
 ```rust
 use std::sync::atomic::Ordering;
 
-// Ordering 选项：
-// - Relaxed: 最宽松，仅保证原子性
-// - Acquire: 读取时使用，保证后续操作不会重排到前面
-// - Release: 写入时使用，保证之前操作不会重排到后面
-// - AcqRel: Acquire + Release
-// - SeqCst: 最严格，全序一致
+/*
+Ordering 选项：
+- Relaxed: 最宽松，仅保证原子性，不保证顺序
+- Acquire: 读取操作，保证后续的读取/写入不会被重排到前面
+- Release: 写入操作，保证前面的读取/写入不会被重排到后面
+- AcqRel: Acquire + Release，用于读-改-写操作
+- SeqCst: 最严格，顺序一致性，保证所有线程看到相同的操作顺序
+*/
 
 fn main() {
     use std::sync::atomic::AtomicI32;
     static DATA: AtomicI32 = AtomicI32::new(0);
     
-    DATA.store(42, Ordering::Release);
-    let value = DATA.load(Ordering::Acquire);
+    // 典型的使用模式
+    DATA.store(42, Ordering::Release);  // 发布写入
+    let value = DATA.load(Ordering::Acquire);  // 获取读取
     println!("value = {}", value);  // value = 42
+    
+    // 对于计数器，Relaxed 通常足够
+    static COUNTER: AtomicI32 = AtomicI32::new(0);
+    COUNTER.fetch_add(1, Ordering::Relaxed);
+    println!("计数: {}", COUNTER.load(Ordering::Relaxed));  // 计数: 1
 }
 ```
 
@@ -3427,18 +3454,25 @@ fn main() {
 
 #### 10.2.2 `LazyLock`（标准库）
 
-```rust
-use std::sync::LazyLock;
+​	注意：截至Rust 1.75，`LazyLock` 仍在 nightly 中，稳定版可以使用 `OnceLock` 配合 `get_or_init`。
 
-static LAZY_VALUE: LazyLock<String> = LazyLock::new(|| {
-    println!("计算懒加载值...");
-    String::from("lazy initialized")
-});
+```rust
+// 稳定版替代方案
+use std::sync::OnceLock;
+
+static LAZY_VALUE: OnceLock<String> = OnceLock::new();
+
+fn get_lazy_value() -> &'static String {
+    LAZY_VALUE.get_or_init(|| {
+        println!("计算懒加载值...");
+        String::from("lazy initialized")
+    })
+}
 
 fn main() {
     println!("程序开始");
-    println!("值: {}", *LAZY_VALUE);  // 计算懒加载值... 值: lazy initialized
-    println!("值: {}", *LAZY_VALUE);  // 值: lazy initialized
+    println!("值: {}", get_lazy_value());  // 计算懒加载值... 值: lazy initialized
+    println!("值: {}", get_lazy_value());  // 值: lazy initialized
 }
 ```
 
@@ -3577,7 +3611,7 @@ fn main() {
 
 #### 11.1.1 常量泛型的概念
 
-常量泛型允许将常量值作为泛型参数。
+​	常量泛型允许将常量值作为泛型参数，常用于数组长度参数化。
 
 ```rust
 // 数组长度作为泛型参数
@@ -3633,7 +3667,11 @@ fn main() {
 ```rust
 // 常量泛型只能是某些类型
 fn example<const N: usize>() {}  // ✅ usize
-// fn example2<const S: &str>() {}  // ❌ 不支持字符串
+// fn example2<const S: &str>() {}  // ❌ 不支持字符串切片
+// fn example3<const S: String>() {}  // ❌ 不支持堆分配类型
+
+// 但可以支持引用（需要生命周期）
+fn example4<const N: &'static usize>() {}  // ✅ 支持静态引用
 
 fn main() {
     example::<10>();

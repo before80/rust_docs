@@ -757,7 +757,7 @@ rustc --version
 
 ### 4.1 Rustup简介
 
-rustup是Rust的工具链管理器，一个工具管理所有其他工具。
+​	rustup是Rust的工具链管理器，一个工具管理所有其他工具。
 
 **rustup与其他工具的关系**
 
@@ -835,7 +835,7 @@ rustup default stable
 
 ### 5.1 Cargo简介
 
-Cargo是Rust的包管理器和构建工具，类似于npm（Node.js）或pip（Python）。
+​	Cargo是Rust的包管理器和构建工具，类似于npm（Node.js）或pip（Python）。
 
 **Cargo的核心功能**
 
@@ -896,7 +896,7 @@ cargo test
 
 ### 6.1 为什么需要镜像源
 
-由于网络原因，国内访问 crates.io 和 GitHub 等服务可能很慢。配置国内镜像可以显著提速。
+​	由于网络原因，国内访问 crates.io 和 GitHub 等服务可能很慢。配置国内镜像可以显著提速。
 
 **速度对比**
 
@@ -911,10 +911,20 @@ cargo test
 
 **配置文件位置**
 
-```txt
-Windows: C:\Users\YourName\.cargo\config.toml
-Linux/macOS: ~/.cargo/config.toml
-```
+Windows: `C:\Users\YourName\.cargo\config.toml`
+
+Linux/macOS: `~/.cargo/config.toml`
+
+> 如果 cargo 版本低于 1.68，则必须设置为完整克隆仓库，`[source.ustc]` 里的 `registry` 需要修改为：
+>
+> ```toml
+> [source.ustc]
+> registry = "https://mirrors.ustc.edu.cn/crates.io-index/"
+> ```
+>
+> 完整克隆仓库速度**远慢于**新版的稀疏索引，因此**强烈建议升级 cargo 版本**。详见[相关镜像](https://mirrors.ustc.edu.cn/help/crates.io-index.html#related-mirrors)。
+>
+> 如果正在使用的 cargo 版本低于 1.38，则需要修改的文件为 `config` 文件，而不是 `config.toml` 文件。
 
 **创建配置文件**
 
@@ -939,6 +949,8 @@ vim ~/.cargo/config.toml
 
 **中科大镜像配置（推荐）**
 
+参见: [https://mirrors.ustc.edu.cn/help/crates.io-index.html](https://mirrors.ustc.edu.cn/help/crates.io-index.html)
+
 在 config.toml 中填写：
 
 ```toml
@@ -947,23 +959,50 @@ replace-with = 'ustc'
 
 [source.ustc]
 registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+
+[registries.ustc]
+index = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 ```
 
 **字节跳动镜像配置**
 
+​	参见: [https://rsproxy.cn/#getStarted](https://rsproxy.cn/#getStarted)
+
 ```toml
 [source.crates-io]
-replace-with = 'rsproxy'
-
+replace-with = 'rsproxy-sparse'
 [source.rsproxy]
 registry = "https://rsproxy.cn/crates.io-index"
-
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"
 [registries.rsproxy]
 index = "https://rsproxy.cn/crates.io-index"
-
 [net]
 git-fetch-with-cli = true
 ```
+
+**清华镜像配置**
+
+参见: [https://mirrors.tuna.tsinghua.edu.cn/help/crates.io-index/](https://mirrors.tuna.tsinghua.edu.cn/help/crates.io-index/)
+
+```toml
+[source.crates-io]
+replace-with = 'mirror'
+
+[source.mirror]
+registry = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"
+
+[registries.mirror]
+index = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"
+```
+
+> 注：`sparse+` 表示在使用稀疏索引，链接末尾的 `/` 不能缺少。
+>
+> 注：`$CARGO_HOME`：在 Windows 系统默认为：`%USERPROFILE%\.cargo`，在类 Unix 系统默认为：`$HOME/.cargo`。
+>
+> 注：cargo 仍会尝试读取不带 `.toml` 扩展名的配置文件（即 `$CARGO_HOME/config`），但从 1.39 版本起，cargo 引入了对 `.toml` 扩展名的支持，并将其设为首选格式。请根据使用的 cargo 版本选择适当的配置文件名。
+>
+> 注：使用 `cargo search`、`cargo info` 等命令时需要添加 `--registry mirror`，例如 `cargo search --registry mirror reqwest`。
 
 **验证镜像配置**
 
